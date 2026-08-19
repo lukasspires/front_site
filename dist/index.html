@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Garimpo do Chef - Melhores Ofertas Amazon</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-slate-800 border-b border-slate-700 sticky top-0 z-50 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 text-slate-900 p-2.5 rounded-xl font-black text-xl shadow-lg shadow-amber-500/20">
+                    <i class="fa-solid fa-fire"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-black tracking-tight text-white">Garimpo do Chef</h1>
+                    <p class="text-xs text-slate-400">As melhores ofertas e achados da Amazon em tempo real</p>
+                </div>
+            </div>
+            <div class="w-full sm:w-auto text-right text-xs text-slate-400">Painel administrativo disponivel apenas no ambiente local.</div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-8">
+        <!-- Banner Destaque -->
+        <div class="bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 rounded-2xl p-6 sm:p-8 mb-10 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div class="space-y-2 text-center md:text-left">
+                <span class="bg-amber-500/20 text-amber-400 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full border border-amber-500/30">Atualizado Diariamente</span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Economize nas suas compras da Amazon</h2>
+                <p class="text-slate-400 max-w-xl text-sm sm:text-base">Selecionamos os melhores descontos, cupons e achados da internet direto para você. Clique, confira e aproveite!</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="text-center px-4 py-3 bg-slate-800/80 rounded-xl border border-slate-700">
+                    <span id="total-deals" class="block text-2xl font-black text-amber-400">0</span>
+                    <span class="text-xs text-slate-400 font-medium">Ofertas Ativas</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grid de Ofertas -->
+        <div id="deals-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Cards injetados via JavaScript -->
+        </div>
+
+        <!-- Estado Vazio -->
+        <div id="empty-state" class="hidden text-center py-20">
+            <div class="w-20 h-20 bg-slate-800 text-slate-500 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl border border-slate-700">
+                <i class="fa-solid fa-box-open"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white">Nenhuma oferta cadastrada ainda</h3>
+            <p class="text-slate-400 text-sm mt-1">Cadastre ofertas no painel local e rode o build para publicar esta vitrine.</p>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-800 border-t border-slate-700 py-6 text-center text-xs text-slate-400">
+        <p>Garimpo do Chef &copy; 2026. Participamos do Programa de Associados da Amazon.</p>
+        <p class="mt-1">Os preços e disponibilidade podem sofrer alterações. Validados em tempo real.</p>
+    </footer>
+
+    <script>window.__SITE_CONFIG__ = {"mode":"static"};window.__STATIC_DEALS__ = [{"id":"1787167279476","url":"https://www.amazon.com.br/Echo-Dot-5%C2%AA-gera%C3%A7%C3%A3o-Cor-Preta/dp/B09B8VGCR8/?_encoding=UTF8","targetUrl":"https://www.amazon.com.br/Echo-Dot-5%C2%AA-gera%C3%A7%C3%A3o-Cor-Preta/dp/B09B8VGCR8/?_encoding=UTF8","title":"Echo Dot (Geração mais recente) | Smart speaker com Alexa, som vibrante e potente, Wi-Fi e Bluetooth | Cor Preta, com Acesso Antecipado à Alexa+","image":"https://m.media-amazon.com/images/I/61evEYmxBZL._AC_SY355_.jpg","price":"R$ 419,00","oldPrice":"","discount":"","createdAt":"2026-08-19T19:21:19.476Z"},{"id":"1787164860347","url":"https://www.amazon.com.br/Panos-Branco-Xadrez-Colorido-Absor%C3%A7%C3%A3o/dp/B0GXLBG3DK","targetUrl":"https://www.amazon.com.br/Panos-Branco-Xadrez-Colorido-Absor%C3%A7%C3%A3o/dp/B0GXLBG3DK","title":"Panos de Prato Kit 5 Peças Branco Xadrez Colorido Alta Absorção","image":"https://m.media-amazon.com/images/I/614F6kg7ScL._AC_SY355_.jpg","price":"R$ 37,90","oldPrice":"R$ 45,90","discount":"-17%","createdAt":"2026-08-19T18:41:00.347Z"},{"id":"1787163445516","url":"https://www.amazon.com.br/Apple-iPhone-16-256-GB/dp/B0DJFSKVZ5/ref=sr_1_2_sspa?_encoding=UTF8&s=wireless&sr=1-2-spons&sp_csd=d2lkZ2V0TmFtZT1zcF9hdGZfYnJvd3Nl","targetUrl":"https://www.amazon.com.br/Apple-iPhone-16-256-GB/dp/B0DJFSKVZ5/ref=sr_1_2_sspa?_encoding=UTF8&s=wireless&sr=1-2-spons&sp_csd=d2lkZ2V0TmFtZT1zcF9hdGZfYnJvd3Nl","title":"Apple iPhone 16 (256 GB) – Preto","image":"https://m.media-amazon.com/images/I/41uUYcqfLxL._AC_SX342_.jpg","price":"R$ 5.129,10","oldPrice":"R$ 7.599,00","discount":"","createdAt":"2026-08-19T18:17:25.516Z"}];</script>
+    <!-- Frontend Script -->
+    <script>
+        const SITE_CONFIG = window.__SITE_CONFIG__ || {
+            mode: 'local',
+            apiUrl: 'http://localhost:3000/api'
+        };
+        const STATIC_DEALS = Array.isArray(window.__STATIC_DEALS__) ? window.__STATIC_DEALS__ : null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDeals();
+        });
+
+        async function loadDeals() {
+            try {
+                let deals = [];
+
+                if (STATIC_DEALS) {
+                    deals = STATIC_DEALS;
+                } else {
+                    const res = await fetch(`${SITE_CONFIG.apiUrl}/deals`);
+                    deals = await res.json();
+                }
+
+                renderDeals(deals);
+            } catch (err) {
+                console.error('Erro ao carregar ofertas:', err);
+            }
+        }
+
+        function renderDeals(deals) {
+            const grid = document.getElementById('deals-grid');
+            const emptyState = document.getElementById('empty-state');
+            const totalDeals = document.getElementById('total-deals');
+
+            totalDeals.textContent = deals.length;
+
+            if (deals.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = deals.map(deal => `
+                <div class="bg-slate-800 border border-slate-700/80 rounded-2xl overflow-hidden shadow-lg hover:border-amber-500/50 transition duration-300 flex flex-col justify-between group">
+                    <div>
+                        <div class="relative bg-white p-6 h-56 flex items-center justify-center overflow-hidden">
+                            ${deal.discount ? `<span class="absolute top-3 left-3 bg-red-500 text-white font-black text-xs px-2.5 py-1 rounded-lg shadow-md z-10">${deal.discount}</span>` : ''}
+                            <span class="absolute top-3 right-3 bg-slate-900/80 backdrop-blur-sm text-slate-300 text-xs px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1">
+                                <i class="fa-brands fa-amazon text-amber-400"></i> Amazon
+                            </span>
+                            <img src="${deal.image || 'https://via.placeholder.com/300x300?text=Sem+Imagem'}" alt="${deal.title}" class="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-300">
+                        </div>
+                        <div class="p-5">
+                            <h3 class="font-semibold text-slate-100 text-sm line-clamp-2 mb-3 min-h-[2.5rem]" title="${deal.title}">${deal.title}</h3>
+                            <div class="flex items-baseline gap-2 mb-4">
+                                <span class="text-2xl font-black text-amber-400">${deal.price || 'Consulte'}</span>
+                                ${deal.oldPrice ? `<span class="text-xs text-slate-400 line-through">${deal.oldPrice}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-5 pt-0">
+                        <a href="${deal.url}" target="_blank" rel="noopener noreferrer" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 px-4 rounded-xl text-center text-sm transition shadow-lg shadow-amber-500/10 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-cart-shopping"></i> Ver na Amazon
+                        </a>
+                    </div>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>

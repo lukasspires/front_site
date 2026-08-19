@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Garimpo do Chef - Painel Administrativo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-slate-800 border-b border-slate-700 sticky top-0 z-50 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 text-slate-900 p-2.5 rounded-xl font-black text-xl shadow-lg shadow-amber-500/20">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-black tracking-tight text-white">Painel Admin</h1>
+                    <p class="text-xs text-slate-400">Gerenciamento de Links de Afiliado</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+                <a href="index.html" class="bg-slate-700 hover:bg-slate-600 text-slate-200 px-4 py-2 rounded-xl text-sm font-semibold transition border border-slate-600 flex items-center gap-2">
+                    <i class="fa-solid fa-eye text-amber-400"></i> Ver Site Principal
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-8">
+        <div class="mb-6 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+            Este painel funciona localmente com o servidor Node.js ligado. Quando terminar os cadastros, rode <code>npm run build</code> para gerar a vitrine estática em <code>dist/</code>.
+        </div>
+        
+        <!-- Formulário de Cadastro -->
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6 sm:p-8 mb-10 shadow-xl">
+            <div class="flex items-center gap-3 mb-6">
+                <div class="w-10 h-10 bg-amber-500/10 text-amber-400 rounded-xl flex items-center justify-center font-bold text-lg border border-amber-500/20">
+                    <i class="fa-solid fa-circle-plus"></i>
+                </div>
+                <div>
+                    <h2 class="text-xl font-extrabold text-white">Cadastrar Nova Oferta</h2>
+                    <p class="text-xs text-slate-400">Cole o link de afiliado da Amazon. O sistema busca automaticamente o título, preço e imagem.</p>
+                </div>
+            </div>
+
+            <form id="deal-form" onsubmit="handleAddDeal(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">Link de Afiliado Amazon</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                            <i class="fa-solid fa-link"></i>
+                        </span>
+                        <input type="url" id="deal-url" required placeholder="https://amzn.to/3xxx ou https://www.amazon.com.br/dp/..." class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-10 pr-4 py-3 text-white text-sm focus:outline-none focus:border-amber-500 transition">
+                    </div>
+                </div>
+                
+                <div id="loading-indicator" class="hidden py-2">
+                    <div class="inline-flex items-center gap-2 text-amber-400 text-sm font-medium animate-pulse">
+                        <i class="fa-solid fa-spinner fa-spin"></i> Buscando dados do produto na Amazon, por favor aguarde...
+                    </div>
+                </div>
+
+                <div class="flex justify-end pt-2">
+                    <button type="submit" id="submit-btn" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-6 py-3 rounded-xl text-sm font-bold transition shadow-lg shadow-amber-500/20 flex items-center gap-2">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Cadastrar Oferta
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Lista de Ofertas Cadastradas -->
+        <div class="space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-list-check text-amber-400"></i> Ofertas Cadastradas (<span id="total-deals">0</span>)
+                </h3>
+            </div>
+
+            <div id="admin-deals-list" class="space-y-3">
+                <!-- Itens injetados via JS -->
+            </div>
+
+            <!-- Estado Vazio -->
+            <div id="empty-state" class="hidden text-center py-16 bg-slate-800/40 border border-slate-800 rounded-2xl">
+                <div class="w-16 h-16 bg-slate-800 text-slate-500 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl border border-slate-700">
+                    <i class="fa-solid fa-box-open"></i>
+                </div>
+                <h4 class="text-base font-bold text-white">Nenhuma oferta cadastrada</h4>
+                <p class="text-slate-400 text-xs mt-1">Utilize o formulário acima para cadastrar seu primeiro link.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-800 border-t border-slate-700 py-6 text-center text-xs text-slate-400 mt-auto">
+        <p>Garimpo do Chef &copy; 2026 - Painel Administrativo</p>
+    </footer>
+
+    <!-- Admin Script -->
+    <script>
+        const SITE_CONFIG = window.__SITE_CONFIG__ || {
+            apiUrl: 'http://localhost:3000/api'
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDeals();
+        });
+
+        async function loadDeals() {
+            try {
+                const res = await fetch(`${SITE_CONFIG.apiUrl}/deals`);
+                const deals = await res.json();
+                renderAdminDeals(deals);
+            } catch (err) {
+                console.error('Erro ao carregar ofertas:', err);
+            }
+        }
+
+        function renderAdminDeals(deals) {
+            const listContainer = document.getElementById('admin-deals-list');
+            const emptyState = document.getElementById('empty-state');
+            const totalDeals = document.getElementById('total-deals');
+
+            totalDeals.textContent = deals.length;
+
+            if (deals.length === 0) {
+                listContainer.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            listContainer.innerHTML = deals.map(deal => `
+                <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md hover:border-slate-600 transition">
+                    <div class="flex items-center gap-4 w-full sm:w-auto">
+                        <div class="w-16 h-16 bg-white rounded-lg p-1 flex-shrink-0 flex items-center justify-center overflow-hidden">
+                            <img src="${deal.image || 'https://via.placeholder.com/150'}" alt="${deal.title}" class="max-h-full max-w-full object-contain">
+                        </div>
+                        <div class="min-w-0 flex-grow">
+                            <h4 class="font-semibold text-sm text-white line-clamp-1" title="${deal.title}">${deal.title}</h4>
+                            <div class="flex items-center gap-3 mt-1">
+                                <span class="text-amber-400 font-black text-sm">${deal.price || 'Consulte'}</span>
+                                ${deal.discount ? `<span class="bg-red-500/20 text-red-400 text-xs px-2 py-0.5 rounded font-bold">${deal.discount}</span>` : ''}
+                            </div>
+                            <p class="text-xs text-slate-400 truncate mt-1 max-w-md"><i class="fa-solid fa-link text-slate-500 mr-1"></i> ${deal.url}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 w-full sm:w-auto justify-end flex-shrink-0">
+                        <a href="${deal.url}" target="_blank" rel="noopener noreferrer" class="bg-slate-700 hover:bg-slate-600 text-slate-300 p-2.5 rounded-lg text-xs font-semibold transition" title="Abrir link">
+                            <i class="fa-solid fa-external-link"></i>
+                        </a>
+                        <button onclick="deleteDeal('${deal.id}')" class="bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white p-2.5 rounded-lg text-xs font-semibold transition border border-red-500/20" title="Excluir">
+                            <i class="fa-solid fa-trash-can"></i> Excluir
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function handleAddDeal(event) {
+            event.preventDefault();
+            const urlInput = document.getElementById('deal-url');
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const submitBtn = document.getElementById('submit-btn');
+
+            const url = urlInput.value.trim();
+            if (!url) return;
+
+            loadingIndicator.classList.remove('hidden');
+            submitBtn.disabled = true;
+
+            try {
+                const res = await fetch(`${SITE_CONFIG.apiUrl}/deals`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    urlInput.value = '';
+                    loadDeals();
+                } else {
+                    alert('Erro ao cadastrar: ' + (data.error || 'Erro desconhecido'));
+                }
+            } catch (err) {
+                console.error('Erro na requisição:', err);
+                alert('Erro de conexão com o servidor backend.');
+            } finally {
+                loadingIndicator.classList.add('hidden');
+                submitBtn.disabled = false;
+            }
+        }
+
+        async function deleteDeal(id) {
+            if (!confirm('Deseja realmente remover esta oferta?')) return;
+            try {
+                const res = await fetch(`${SITE_CONFIG.apiUrl}/deals/${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    loadDeals();
+                } else {
+                    alert('Erro ao excluir oferta');
+                }
+            } catch (err) {
+                console.error('Erro ao excluir:', err);
+            }
+        }
+    </script>
+</body>
+</html>
