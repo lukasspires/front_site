@@ -54,9 +54,16 @@
                 <form id="shopee-sync-form" class="flex flex-col sm:flex-row gap-3"><input id="shopee-keyword" maxlength="120" placeholder="Palavra-chave opcional para sincronizar" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-500"><button id="shopee-sync-button" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-5 py-3 rounded-xl text-sm font-bold" type="submit">Sincronizar para revisão</button></form>
                 <p class="mt-2 text-xs text-slate-500">A sincronização usa somente a API oficial, deduplica itens e não publica nada automaticamente.</p>
             </div>
-            <div class="mt-7">
-                <div class="flex items-center justify-between gap-3 mb-3"><h3 class="font-bold text-white">Fila de revisão Shopee</h3><button id="reload-shopee-review" type="button" class="text-xs font-bold text-emerald-400">Atualizar fila</button></div>
-                <div id="shopee-review-list" class="space-y-3"><p class="text-sm text-slate-500">Nenhum item carregado.</p></div>
+            <div class="mt-7 border-t border-slate-700 pt-6">
+                <div class="mb-3"><h3 class="font-bold text-white">1. Pesquisar catálogo sincronizado</h3><p class="text-xs text-slate-500">Pesquise, filtre, selecione um ou vários itens e envie-os para a fila de cadastro. Nenhum item desta lista está publicado.</p></div>
+                <form id="shopee-catalog-filter" class="grid gap-2 md:grid-cols-[2fr_1fr_1fr_auto]"><input id="catalog-search" placeholder="Buscar por produto, loja, categoria ou nicho" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"><select id="catalog-category" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"><option value="">Todas as categorias</option></select><select id="catalog-niche" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"><option value="">Todos os nichos</option></select><button class="bg-slate-700 rounded-lg px-4 py-2 text-xs font-bold" type="submit">Aplicar</button></form>
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-3"><label class="text-xs text-slate-300"><input id="catalog-select-page" type="checkbox" class="mr-2 accent-emerald-500">Selecionar página</label><button id="catalog-add-selected" type="button" class="bg-emerald-500 text-slate-950 rounded-lg px-4 py-2 text-xs font-bold">Adicionar selecionados à fila de cadastro</button></div>
+                <div id="shopee-catalog-list" class="mt-3 space-y-3"><p class="text-sm text-slate-500">Nenhum item carregado.</p></div>
+                <div class="mt-3 flex items-center justify-between"><button id="catalog-prev" type="button" class="bg-slate-700 rounded-lg px-3 py-2 text-xs font-bold">Anterior</button><span id="catalog-page-status" class="text-xs text-slate-400">Página 1</span><button id="catalog-next" type="button" class="bg-slate-700 rounded-lg px-3 py-2 text-xs font-bold">Próxima</button></div>
+            </div>
+            <div class="mt-7 border-t border-slate-700 pt-6">
+                <div class="flex items-center justify-between gap-3 mb-3"><div><h3 class="font-bold text-white">2. Revisar fila de cadastro</h3><p class="text-xs text-slate-500">Complete categoria, nicho, público, nota editorial e link oficial. “Salvar rascunho” não publica; “Salvar no catálogo” cria o produto final.</p></div><button id="reload-shopee-drafts" type="button" class="text-xs font-bold text-emerald-400">Atualizar fila</button></div>
+                <div id="shopee-draft-list" class="space-y-3"><p class="text-sm text-slate-500">Nenhum rascunho carregado.</p></div>
             </div>
         </section>
         
@@ -134,8 +141,13 @@
         document.addEventListener('DOMContentLoaded', () => {
             loadDeals();
             loadShopeeStatus();
-            loadShopeeReview();
+            loadShopeeCatalog();
+            loadShopeeDrafts();
         });
+
+        let catalogPage = 1;
+        let catalogTotalPages = 1;
+        const selectedCatalogItems = new Set();
 
         const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (character) => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
@@ -156,44 +168,89 @@
                 const sync = status.lastSync
                     ? `Última sincronização: ${escapeHtml(status.lastSync.status)} em ${escapeHtml(status.lastSync.collectedAt)}.`
                     : 'Nenhuma sincronização executada nesta sessão.';
-                container.innerHTML = `<strong>${status.configured ? 'Configurado' : 'Não configurado'}</strong> · App ID ${escapeHtml(status.appIdMasked || '—')} · origem: ${escapeHtml(status.credentialSource)} · ${status.queueSize} pendente(s). <span class="block mt-1 text-xs text-slate-500">${sync}</span>`;
+                container.innerHTML = `<strong>${status.configured ? 'Configurado' : 'Não configurado'}</strong> · App ID ${escapeHtml(status.appIdMasked || '—')} · origem: ${escapeHtml(status.credentialSource)} · ${status.catalogSize} disponível(is) · ${status.queueSize} rascunho(s). <span class="block mt-1 text-xs text-slate-500">${sync}</span>`;
             } catch (error) {
                 container.textContent = error.message;
             }
         }
 
-        async function loadShopeeReview() {
-            const container = document.getElementById('shopee-review-list');
+        function updateFacet(select, values, emptyLabel) {
+            const current = select.value;
+            select.innerHTML = `<option value="">${emptyLabel}</option>` + values.map((value) => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
+            select.value = values.includes(current) ? current : '';
+        }
+
+        async function loadShopeeCatalog() {
+            const container = document.getElementById('shopee-catalog-list');
             try {
-                const response = await fetch(`${SITE_CONFIG.apiUrl}/admin/shopee/review`);
-                const items = await response.json();
-                if (!response.ok) throw new Error(items.error || 'Fila indisponível');
-                if (!items.length) {
-                    container.innerHTML = '<p class="text-sm text-slate-500">A fila está vazia. Dados demonstrativos da curadoria pública não são itens sincronizados.</p>';
+                const params = new URLSearchParams({
+                    q: document.getElementById('catalog-search').value.trim(),
+                    category: document.getElementById('catalog-category').value,
+                    niche: document.getElementById('catalog-niche').value,
+                    page: String(catalogPage),
+                    pageSize: '10'
+                });
+                const response = await fetch(`${SITE_CONFIG.apiUrl}/admin/shopee/catalog?${params}`);
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'Catálogo indisponível');
+                catalogPage = result.page;
+                catalogTotalPages = result.totalPages;
+                updateFacet(document.getElementById('catalog-category'), result.facets.categories, 'Todas as categorias');
+                updateFacet(document.getElementById('catalog-niche'), result.facets.niches, 'Todos os nichos');
+                document.getElementById('catalog-page-status').textContent = `Página ${result.page} de ${result.totalPages} · ${result.total} produto(s)`;
+                document.getElementById('catalog-prev').disabled = result.page <= 1;
+                document.getElementById('catalog-next').disabled = result.page >= result.totalPages;
+                if (!result.items.length) {
+                    container.innerHTML = '<p class="text-sm text-slate-500">Nenhum produto disponível. Sincronize com credenciais autorizadas ou ajuste os filtros. Dados demonstrativos da curadoria pública não aparecem aqui.</p>';
                     return;
                 }
-                container.innerHTML = items.map((item) => `
-                    <article class="rounded-xl border border-slate-700 bg-slate-900 p-4">
-                        <div class="flex flex-col gap-2"><div><span class="text-[10px] uppercase tracking-wider text-emerald-400">${escapeHtml(item.source)} · ${escapeHtml(item.reviewStatus)}</span><h4 class="font-bold text-white">${escapeHtml(item.title || 'Sem título')}</h4></div><p class="text-xs text-slate-400">Preço observado: ${escapeHtml(formatObservedPrice(item.observedPrice))} · desconto: ${escapeHtml(item.discount ?? 'não informado')} · comissão: ${escapeHtml(item.commission ?? 'não informada')} (${escapeHtml(item.commissionStatus)}) · coleta: ${escapeHtml(item.collectedAt)}</p></div>
-                        <div class="mt-3 grid gap-2 md:grid-cols-[1fr_1fr_auto_auto]"><input data-official-url="${escapeHtml(item.id)}" type="url" placeholder="Link oficial gerado/revisado no programa" value="${escapeHtml(item.approvedOfficialUrl || item.officialUrl || '')}" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"><input data-review-note="${escapeHtml(item.id)}" placeholder="Nota de revisão" value="${escapeHtml(item.reviewNote || '')}" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"><button type="button" data-review-action="approved" data-review-id="${escapeHtml(item.id)}" class="bg-emerald-500 text-slate-950 rounded-lg px-3 py-2 text-xs font-bold">Aprovar e cadastrar</button><button type="button" data-review-action="rejected" data-review-id="${escapeHtml(item.id)}" class="bg-red-500/20 text-red-300 rounded-lg px-3 py-2 text-xs font-bold">Rejeitar</button></div>
-                    </article>`).join('');
-                container.querySelectorAll('[data-review-action]').forEach((button) => button.addEventListener('click', () => reviewShopeeItem(button.dataset.reviewId, button.dataset.reviewAction)));
+                container.innerHTML = result.items.map((item) => `<label class="block rounded-xl border border-slate-700 bg-slate-900 p-4"><div class="flex gap-3"><input type="checkbox" data-catalog-id="${escapeHtml(item.id)}" class="mt-1 accent-emerald-500" ${selectedCatalogItems.has(item.id) ? 'checked' : ''}><div><span class="text-[10px] uppercase tracking-wider text-emerald-400">${escapeHtml(item.source)} · ${escapeHtml(item.category || 'Sem categoria')} · ${escapeHtml(item.niche || 'Não classificado')}</span><h4 class="font-bold text-white">${escapeHtml(item.title || 'Sem título')}</h4><p class="text-xs text-slate-400">Preço observado: ${escapeHtml(formatObservedPrice(item.observedPrice))} · desconto: ${escapeHtml(item.discount ?? 'não informado')} · comissão: ${escapeHtml(item.commission ?? 'não informada')} (${escapeHtml(item.commissionStatus)}) · coleta: ${escapeHtml(item.collectedAt)}</p></div></div></label>`).join('');
+                container.querySelectorAll('[data-catalog-id]').forEach((checkbox) => checkbox.addEventListener('change', () => checkbox.checked ? selectedCatalogItems.add(checkbox.dataset.catalogId) : selectedCatalogItems.delete(checkbox.dataset.catalogId)));
             } catch (error) {
                 container.innerHTML = `<p class="text-sm text-red-400">${escapeHtml(error.message)}</p>`;
             }
         }
 
-        async function reviewShopeeItem(id, reviewStatus) {
-            const officialUrl = document.querySelector(`[data-official-url="${CSS.escape(id)}"]`).value.trim();
-            const reviewNote = document.querySelector(`[data-review-note="${CSS.escape(id)}"]`).value.trim();
-            const response = await fetch(`${SITE_CONFIG.apiUrl}/admin/shopee/review/${encodeURIComponent(id)}`, {
-                method: 'PATCH',
+        async function addSelectedToDrafts() {
+            if (!selectedCatalogItems.size) return alert('Selecione pelo menos um produto.');
+            const response = await fetch(`${SITE_CONFIG.apiUrl}/admin/shopee/drafts`, {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ reviewStatus, officialUrl, reviewNote })
+                body: JSON.stringify({ ids: [...selectedCatalogItems] })
             });
             const result = await response.json();
-            if (!response.ok) return alert(result.error || 'Não foi possível revisar o item.');
-            await Promise.all([loadShopeeReview(), loadShopeeStatus(), loadDeals()]);
+            if (!response.ok) return alert(result.error || 'Não foi possível criar os rascunhos.');
+            selectedCatalogItems.clear();
+            await Promise.all([loadShopeeCatalog(), loadShopeeDrafts(), loadShopeeStatus()]);
+        }
+
+        async function loadShopeeDrafts() {
+            const container = document.getElementById('shopee-draft-list');
+            try {
+                const response = await fetch(`${SITE_CONFIG.apiUrl}/admin/shopee/drafts`);
+                const items = await response.json();
+                if (!response.ok) throw new Error(items.error || 'Fila indisponível');
+                if (!items.length) {
+                    container.innerHTML = '<p class="text-sm text-slate-500">Nenhum rascunho. Selecione produtos no catálogo acima e adicione-os à fila.</p>';
+                    return;
+                }
+                container.innerHTML = items.map((item) => `<article class="rounded-xl border border-slate-700 bg-slate-900 p-4"><span class="text-[10px] uppercase tracking-wider text-emerald-400">${escapeHtml(item.source)} · rascunho</span><h4 class="font-bold text-white">${escapeHtml(item.title || 'Sem título')}</h4><p class="mb-3 text-xs text-slate-500">Origem coletada em ${escapeHtml(item.collectedAt)}. Estes campos são editoriais e exigem revisão humana.</p><div class="grid gap-2 md:grid-cols-2"><input data-draft-field="category" data-draft-id="${escapeHtml(item.id)}" value="${escapeHtml(item.category || '')}" placeholder="Categoria editorial" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"><input data-draft-field="niche" data-draft-id="${escapeHtml(item.id)}" value="${escapeHtml(item.niche || '')}" placeholder="Nicho" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"><input data-draft-field="audience" data-draft-id="${escapeHtml(item.id)}" value="${escapeHtml(item.audience || '')}" placeholder="Público" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"><input data-draft-field="officialUrl" data-draft-id="${escapeHtml(item.id)}" type="url" value="${escapeHtml(item.approvedOfficialUrl || item.officialUrl || '')}" placeholder="Link oficial Shopee revisado" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"><textarea data-draft-field="editorialNote" data-draft-id="${escapeHtml(item.id)}" placeholder="Nota editorial: por que considerar, limites e contexto" class="md:col-span-2 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">${escapeHtml(item.editorialNote || '')}</textarea></div><div class="mt-3 flex flex-wrap gap-2"><button type="button" data-draft-action="save" data-draft-action-id="${escapeHtml(item.id)}" class="bg-slate-700 rounded-lg px-3 py-2 text-xs font-bold">Salvar rascunho</button><button type="button" data-draft-action="publish" data-draft-action-id="${escapeHtml(item.id)}" class="bg-emerald-500 text-slate-950 rounded-lg px-3 py-2 text-xs font-bold">Salvar no catálogo final</button><button type="button" data-draft-action="reject" data-draft-action-id="${escapeHtml(item.id)}" class="bg-red-500/20 text-red-300 rounded-lg px-3 py-2 text-xs font-bold">Rejeitar</button></div></article>`).join('');
+                container.querySelectorAll('[data-draft-action]').forEach((button) => button.addEventListener('click', () => submitDraft(button.dataset.draftActionId, button.dataset.draftAction)));
+            } catch (error) {
+                container.innerHTML = `<p class="text-sm text-red-400">${escapeHtml(error.message)}</p>`;
+            }
+        }
+
+        async function submitDraft(id, action) {
+            const field = (name) => document.querySelector(`[data-draft-id="${CSS.escape(id)}"][data-draft-field="${name}"]`)?.value.trim() || '';
+            const response = await fetch(`${SITE_CONFIG.apiUrl}/admin/shopee/drafts/${encodeURIComponent(id)}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action, category: field('category'), niche: field('niche'), audience: field('audience'), editorialNote: field('editorialNote'), officialUrl: field('officialUrl') })
+            });
+            const result = await response.json();
+            if (!response.ok) return alert(result.error || 'Não foi possível salvar o rascunho.');
+            await Promise.all([loadShopeeDrafts(), loadShopeeStatus(), loadDeals()]);
         }
 
         document.getElementById('shopee-config-form').addEventListener('submit', async (event) => {
@@ -230,14 +287,25 @@
                 });
                 const result = await response.json();
                 if (!response.ok) alert(result.message || result.error || 'Falha na sincronização.');
-                await Promise.all([loadShopeeStatus(), loadShopeeReview()]);
+                catalogPage = 1;
+                await Promise.all([loadShopeeStatus(), loadShopeeCatalog(), loadShopeeDrafts()]);
             } finally {
                 button.disabled = false;
                 button.textContent = 'Sincronizar para revisão';
             }
         });
 
-        document.getElementById('reload-shopee-review').addEventListener('click', loadShopeeReview);
+        document.getElementById('shopee-catalog-filter').addEventListener('submit', (event) => { event.preventDefault(); catalogPage = 1; loadShopeeCatalog(); });
+        document.getElementById('catalog-prev').addEventListener('click', () => { if (catalogPage > 1) { catalogPage -= 1; loadShopeeCatalog(); } });
+        document.getElementById('catalog-next').addEventListener('click', () => { if (catalogPage < catalogTotalPages) { catalogPage += 1; loadShopeeCatalog(); } });
+        document.getElementById('catalog-select-page').addEventListener('change', (event) => {
+            document.querySelectorAll('[data-catalog-id]').forEach((checkbox) => {
+                checkbox.checked = event.target.checked;
+                event.target.checked ? selectedCatalogItems.add(checkbox.dataset.catalogId) : selectedCatalogItems.delete(checkbox.dataset.catalogId);
+            });
+        });
+        document.getElementById('catalog-add-selected').addEventListener('click', addSelectedToDrafts);
+        document.getElementById('reload-shopee-drafts').addEventListener('click', loadShopeeDrafts);
 
         async function loadDeals() {
             try {

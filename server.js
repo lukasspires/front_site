@@ -77,6 +77,7 @@ function getShopeeCredentials() {
 
 function getShopeeStatus() {
     const credentials = getShopeeCredentials();
+    const queue = readQueue();
     const source = runtimeShopeeCredentials.appId && runtimeShopeeCredentials.secret
         ? 'runtime-memory'
         : credentials.appId && credentials.secret
@@ -89,7 +90,8 @@ function getShopeeStatus() {
         credentialSource: source,
         configuredAt: runtimeShopeeCredentials.configuredAt,
         lastSync: lastShopeeSync,
-        queueSize: readQueue().filter((item) => item.reviewStatus === 'pending').length,
+        catalogSize: queue.filter((item) => (item.workflowStatus || 'available') === 'available').length,
+        queueSize: queue.filter((item) => item.workflowStatus === 'draft').length,
         publicationMode: 'manual-review-only'
     };
 }
@@ -156,7 +158,8 @@ app.post('/api/admin/shopee/sync', requireLocalAdmin, async (req, res) => {
             status: 'success',
             collectedAt: new Date().toISOString(),
             received: result.products.length,
-            queueSize: queue.filter((item) => item.reviewStatus === 'pending').length,
+            catalogSize: queue.filter((item) => (item.workflowStatus || 'available') === 'available').length,
+            queueSize: queue.filter((item) => item.workflowStatus === 'draft').length,
             source: 'shopee-affiliate-open-api'
         };
         res.json({ ...lastShopeeSync, message: 'Itens enviados para revisão; nada foi publicado.' });
@@ -170,35 +173,94 @@ app.post('/api/admin/shopee/sync', requireLocalAdmin, async (req, res) => {
     }
 });
 
-app.get('/api/admin/shopee/review', requireLocalAdmin, (req, res) => {
-    res.json(readQueue());
+app.get('/api/admin/shopee/catalog', requireLocalAdmin, (req, res) => {
+    const queue = readQueue();
+    const search = String(req.query.q || '').trim().toLocaleLowerCase('pt-BR');
+    const category = String(req.query.category || '').trim();
+    const niche = String(req.query.niche || '').trim();
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const pageSize = Math.min(50, Math.max(1, Number.parseInt(req.query.pageSize, 10) || 10));
+    const available = queue.filter((item) => (item.workflowStatus || 'available') === 'available');
+    const labelCategory = (item) => item.category || 'Sem categoria';
+    const labelNiche = (item) => item.niche || 'Não classificado';
+    const filtered = available.filter((item) => {
+        const haystack = [item.title, item.category, item.niche, item.shop?.name].join(' ').toLocaleLowerCase('pt-BR');
+        return (!search || haystack.includes(search))
+            && (!category || labelCategory(item) === category)
+            && (!niche || labelNiche(item) === niche);
+    });
+    const offset = (page - 1) * pageSize;
+    res.json({
+        items: filtered.slice(offset, offset + pageSize),
+        page,
+        pageSize,
+        total: filtered.length,
+        totalPages: Math.max(1, Math.ceil(filtered.length / pageSize)),
+        facets: {
+            categories: [...new Set(available.map(labelCategory))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+            niches: [...new Set(available.map(labelNiche))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+        }
+    });
 });
 
-app.patch('/api/admin/shopee/review/:id', requireLocalAdmin, (req, res) => {
+app.post('/api/admin/shopee/drafts', requireLocalAdmin, (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? [...new Set(req.body.ids.map(String))] : [];
+    if (!ids.length) return res.status(400).json({ error: 'Selecione pelo menos um produto.' });
+    const queue = readQueue();
+    let added = 0;
+    for (const item of queue) {
+        if (ids.includes(item.id) && (item.workflowStatus || 'available') === 'available') {
+            item.workflowStatus = 'draft';
+            item.reviewStatus = 'draft';
+            item.draftedAt = new Date().toISOString();
+            added += 1;
+        }
+    }
+    writeQueue(queue);
+    res.json({ added, message: added + ' item(ns) adicionado(s) à fila de cadastro.' });
+});
+
+app.get('/api/admin/shopee/drafts', requireLocalAdmin, (req, res) => {
+    res.json(readQueue().filter((item) => item.workflowStatus === 'draft'));
+});
+
+app.patch('/api/admin/shopee/drafts/:id', requireLocalAdmin, (req, res) => {
     const queue = readQueue();
     const index = queue.findIndex((item) => item.id === req.params.id);
-    if (index < 0) return res.status(404).json({ error: 'Item de revisão não encontrado.' });
-
-    const reviewStatus = String(req.body?.reviewStatus || '').trim();
-    if (!['pending', 'rejected', 'approved'].includes(reviewStatus)) {
-        return res.status(400).json({ error: 'Status de revisão inválido.' });
+    if (index < 0 || queue[index].workflowStatus !== 'draft') {
+        return res.status(404).json({ error: 'Rascunho não encontrado.' });
     }
-    const reviewNote = String(req.body?.reviewNote || '').trim().slice(0, 1000);
+    const action = String(req.body?.action || 'save').trim();
+    if (!['save', 'publish', 'reject'].includes(action)) return res.status(400).json({ error: 'Ação inválida.' });
+    if (action === 'reject') {
+        queue[index] = { ...queue[index], workflowStatus: 'rejected', reviewStatus: 'rejected', reviewedAt: new Date().toISOString() };
+        writeQueue(queue);
+        return res.json({ item: queue[index], published: false });
+    }
+
+    const category = String(req.body?.category || '').trim().slice(0, 120);
+    const niche = String(req.body?.niche || '').trim().slice(0, 120);
+    const audience = String(req.body?.audience || '').trim().slice(0, 200);
+    const editorialNote = String(req.body?.editorialNote || '').trim().slice(0, 2000);
     const officialUrl = String(req.body?.officialUrl || '').trim();
-    if (reviewStatus === 'approved' && !isOfficialShopeeUrl(officialUrl)) {
-        return res.status(400).json({ error: 'Informe um link oficial Shopee válido antes de cadastrar.' });
+    if (!category || !niche || !audience || !editorialNote || !isOfficialShopeeUrl(officialUrl)) {
+        return res.status(400).json({ error: 'Complete categoria, nicho, público, nota editorial e link oficial Shopee.' });
     }
 
     queue[index] = {
         ...queue[index],
-        reviewStatus,
-        reviewNote,
-        approvedOfficialUrl: reviewStatus === 'approved' ? officialUrl : '',
+        category,
+        niche,
+        audience,
+        editorialNote,
+        approvedOfficialUrl: officialUrl,
+        reviewStatus: action === 'publish' ? 'approved' : 'draft',
+        workflowStatus: action === 'publish' ? 'published' : 'draft',
         reviewedAt: new Date().toISOString()
     };
     writeQueue(queue);
 
-    if (reviewStatus === 'approved') {
+    if (action === 'publish') {
         const deals = getDeals();
         if (!deals.some((deal) => deal.sourceReviewId === queue[index].id)) {
             deals.unshift({
@@ -212,13 +274,17 @@ app.patch('/api/admin/shopee/review/:id', requireLocalAdmin, (req, res) => {
                 price: formatObservedPrice(queue[index].observedPrice),
                 oldPrice: '',
                 discount: queue[index].discount ?? '',
+                category,
+                niche,
+                audience,
+                editorialNote,
                 collectedAt: queue[index].collectedAt,
                 createdAt: new Date().toISOString()
             });
             saveDeals(deals);
         }
     }
-    res.json({ item: queue[index], published: reviewStatus === 'approved' });
+    res.json({ item: queue[index], published: action === 'publish' });
 });
 
 // Rota POST para adicionar nova oferta com scraping básico da Amazon

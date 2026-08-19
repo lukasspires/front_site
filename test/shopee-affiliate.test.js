@@ -41,6 +41,7 @@ test('normaliza somente valores fornecidos pela API', () => {
     assert.equal(item.commission, null);
     assert.equal(item.commissionStatus, 'not-provided');
     assert.equal(item.reviewStatus, 'pending');
+    assert.equal(item.workflowStatus, 'available');
 });
 
 test('deduplica pelo identificador e mantém a coleta mais recente', () => {
