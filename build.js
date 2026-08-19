@@ -69,16 +69,16 @@ function injectStaticData(html, deals) {
     return html.replace('<!-- Frontend Script -->', `${staticBootstrap}\n    <!-- Frontend Script -->`);
 }
 
-function stripAdminAccess(html) {
-    return html
-        .replace(
-            /<div class="flex items-center gap-3 w-full sm:w-auto justify-end">[\s\S]*?<\/div>/,
-            '<div class="w-full sm:w-auto text-right text-xs text-slate-400">Painel administrativo disponivel apenas no ambiente local.</div>'
-        )
-        .replace(
-            /Visite o <a href="admin\.html" class="text-amber-400 underline hover:text-amber-300">Painel Admin<\/a> para cadastrar seus primeiros links de afiliado!/g,
-            'Cadastre ofertas no painel local e rode o build para publicar esta vitrine.'
-        );
+function copyPublicDirectory(source, destination) {
+    ensureDir(destination);
+
+    for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+        if (entry.name === 'admin.html') continue;
+        const sourcePath = path.join(source, entry.name);
+        const destinationPath = path.join(destination, entry.name);
+        if (entry.isDirectory()) copyPublicDirectory(sourcePath, destinationPath);
+        else fs.copyFileSync(sourcePath, destinationPath);
+    }
 }
 
 function buildStaticSite() {
@@ -88,9 +88,11 @@ function buildStaticSite() {
     emptyDir(DIST_DIR);
 
     const deals = getDeals();
-    const indexPath = path.join(PUBLIC_DIR, 'index.html');
+    copyPublicDirectory(PUBLIC_DIR, DIST_DIR);
+
+    const indexPath = path.join(DIST_DIR, 'index.html');
     const rawIndex = fs.readFileSync(indexPath, 'utf8');
-    const distIndex = injectStaticData(stripAdminAccess(rawIndex), deals);
+    const distIndex = injectStaticData(rawIndex, deals);
 
     fs.writeFileSync(path.join(DIST_DIR, 'index.html'), distIndex, 'utf8');
 

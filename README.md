@@ -1,6 +1,6 @@
-# 🛒 Garimpo do Chef - Vitrine de Afiliados Amazon
+# Garimpo do Chef — blog de curadoria
 
-Um sistema web completo e moderno composto por um **Front-end** responsivo em HTML/TailwindCSS e um **Back-end** em Node.js (Express) que realiza web scraping automático de links de afiliados da Amazon (suportando links curtos `amzn.to` e links diretos) para extrair título, imagem em alta resolução, preço e desconto.
+Um blog editorial responsivo com guias originais, categorias e coleções de produtos. O painel local preserva o cadastro de itens; o site público oferece contexto e critérios antes dos links comerciais.
 
 ---
 
@@ -33,8 +33,8 @@ O servidor será iniciado em: **`http://localhost:3000`**
 
 ### 1. Cadastrar produtos localmente
 
-1. Abra o navegador em `http://localhost:3000`.
-2. Clique no botão **"Painel Admin"** no canto superior direito.
+1. Abra o painel em `http://localhost:3000/admin.html`.
+2. Mantenha o servidor local ativo durante o cadastro.
 3. Cole o seu link de afiliado da Amazon (ex: `https://amzn.to/3xxx` ou link de produto direto).
 4. Clique em **"Cadastrar Oferta"**.
 5. O sistema buscará automaticamente a imagem, preço e desconto, exibindo a oferta na página principal.
@@ -61,6 +61,8 @@ Você pode enviar o conteúdo de `dist/` para serviços como:
 ## 📦 Resultado da Exportação
 
 - `dist/index.html`: vitrine pública estática
+- `dist/curadoria.html`: ferramenta demonstrativa de curadoria editorial
+- `dist/artigos/`, `dist/sobre.html` e `dist/divulgacao.html`: conteúdo editorial
 - `dist/data/deals.json`: dados exportados das ofertas
 - O painel `admin.html` permanece apenas no ambiente local com Node.js ligado
 

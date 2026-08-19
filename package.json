@@ -1,7 +1,7 @@
 {
   "name": "amazon-ofertas-express",
   "version": "1.0.0",
-  "description": "Sistema simples para postar links de afiliados da Amazon com busca automática de imagem, preço e desconto.",
+  "description": "Blog editorial de curadoria de produtos para casa, cozinha e tecnologia.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
