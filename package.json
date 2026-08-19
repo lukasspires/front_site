@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "build": "node build.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "sync:shopee": "node scripts/sync-shopee.js",
+    "test": "node --test"
   },
   "dependencies": {
     "cheerio": "^1.0.0-rc.12",

@@ -38,6 +38,27 @@
         <div class="mb-6 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
             Este painel funciona localmente com o servidor Node.js ligado. Quando terminar os cadastros, rode <code>npm run build</code> para gerar a vitrine estática em <code>dist/</code>.
         </div>
+
+        <section class="bg-slate-800 border border-emerald-500/20 rounded-2xl p-6 sm:p-8 mb-10 shadow-xl" aria-labelledby="shopee-title">
+            <div class="flex flex-col gap-2 mb-6">
+                <div class="flex items-center gap-3"><i class="fa-solid fa-shield-halved text-emerald-400"></i><h2 id="shopee-title" class="text-xl font-extrabold text-white">Shopee Affiliate Open API</h2></div>
+                <p class="text-xs text-slate-400">Configuração local e fila de revisão. O Secret é enviado somente ao backend, mantido em memória e nunca devolvido pela API ou salvo no navegador. Em produção, use variáveis de ambiente ou um secret store e autenticação administrativa.</p>
+            </div>
+            <div id="shopee-status" class="mb-5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-slate-300">Carregando status…</div>
+            <form id="shopee-config-form" class="grid gap-4 md:grid-cols-2">
+                <div><label for="shopee-app-id" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">App ID</label><input id="shopee-app-id" autocomplete="off" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-500" required></div>
+                <div><label for="shopee-secret" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">Secret</label><input id="shopee-secret" type="password" autocomplete="new-password" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-500" required></div>
+                <div class="md:col-span-2 flex flex-wrap gap-3"><button class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-5 py-2.5 rounded-xl text-sm font-bold" type="submit">Configurar nesta sessão</button><button id="clear-shopee-config" class="bg-slate-700 hover:bg-slate-600 px-5 py-2.5 rounded-xl text-sm font-bold" type="button">Limpar configuração em memória</button></div>
+            </form>
+            <div class="mt-7 border-t border-slate-700 pt-6">
+                <form id="shopee-sync-form" class="flex flex-col sm:flex-row gap-3"><input id="shopee-keyword" maxlength="120" placeholder="Palavra-chave opcional para sincronizar" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-emerald-500"><button id="shopee-sync-button" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-5 py-3 rounded-xl text-sm font-bold" type="submit">Sincronizar para revisão</button></form>
+                <p class="mt-2 text-xs text-slate-500">A sincronização usa somente a API oficial, deduplica itens e não publica nada automaticamente.</p>
+            </div>
+            <div class="mt-7">
+                <div class="flex items-center justify-between gap-3 mb-3"><h3 class="font-bold text-white">Fila de revisão Shopee</h3><button id="reload-shopee-review" type="button" class="text-xs font-bold text-emerald-400">Atualizar fila</button></div>
+                <div id="shopee-review-list" class="space-y-3"><p class="text-sm text-slate-500">Nenhum item carregado.</p></div>
+            </div>
+        </section>
         
         <!-- Formulário de Cadastro -->
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6 sm:p-8 mb-10 shadow-xl">
@@ -112,7 +133,111 @@
 
         document.addEventListener('DOMContentLoaded', () => {
             loadDeals();
+            loadShopeeStatus();
+            loadShopeeReview();
         });
+
+        const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (character) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+        })[character]);
+
+        function formatObservedPrice(value) {
+            if (value === null || value === undefined || value === '') return 'Não informado';
+            if (typeof value === 'object') return `${value.min ?? '?'} – ${value.max ?? '?'}`;
+            return String(value);
+        }
+
+        async function loadShopeeStatus() {
+            const container = document.getElementById('shopee-status');
+            try {
+                const response = await fetch(`${SITE_CONFIG.apiUrl}/admin/shopee/status`);
+                const status = await response.json();
+                if (!response.ok) throw new Error(status.error || 'Status indisponível');
+                const sync = status.lastSync
+                    ? `Última sincronização: ${escapeHtml(status.lastSync.status)} em ${escapeHtml(status.lastSync.collectedAt)}.`
+                    : 'Nenhuma sincronização executada nesta sessão.';
+                container.innerHTML = `<strong>${status.configured ? 'Configurado' : 'Não configurado'}</strong> · App ID ${escapeHtml(status.appIdMasked || '—')} · origem: ${escapeHtml(status.credentialSource)} · ${status.queueSize} pendente(s). <span class="block mt-1 text-xs text-slate-500">${sync}</span>`;
+            } catch (error) {
+                container.textContent = error.message;
+            }
+        }
+
+        async function loadShopeeReview() {
+            const container = document.getElementById('shopee-review-list');
+            try {
+                const response = await fetch(`${SITE_CONFIG.apiUrl}/admin/shopee/review`);
+                const items = await response.json();
+                if (!response.ok) throw new Error(items.error || 'Fila indisponível');
+                if (!items.length) {
+                    container.innerHTML = '<p class="text-sm text-slate-500">A fila está vazia. Dados demonstrativos da curadoria pública não são itens sincronizados.</p>';
+                    return;
+                }
+                container.innerHTML = items.map((item) => `
+                    <article class="rounded-xl border border-slate-700 bg-slate-900 p-4">
+                        <div class="flex flex-col gap-2"><div><span class="text-[10px] uppercase tracking-wider text-emerald-400">${escapeHtml(item.source)} · ${escapeHtml(item.reviewStatus)}</span><h4 class="font-bold text-white">${escapeHtml(item.title || 'Sem título')}</h4></div><p class="text-xs text-slate-400">Preço observado: ${escapeHtml(formatObservedPrice(item.observedPrice))} · desconto: ${escapeHtml(item.discount ?? 'não informado')} · comissão: ${escapeHtml(item.commission ?? 'não informada')} (${escapeHtml(item.commissionStatus)}) · coleta: ${escapeHtml(item.collectedAt)}</p></div>
+                        <div class="mt-3 grid gap-2 md:grid-cols-[1fr_1fr_auto_auto]"><input data-official-url="${escapeHtml(item.id)}" type="url" placeholder="Link oficial gerado/revisado no programa" value="${escapeHtml(item.approvedOfficialUrl || item.officialUrl || '')}" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"><input data-review-note="${escapeHtml(item.id)}" placeholder="Nota de revisão" value="${escapeHtml(item.reviewNote || '')}" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"><button type="button" data-review-action="approved" data-review-id="${escapeHtml(item.id)}" class="bg-emerald-500 text-slate-950 rounded-lg px-3 py-2 text-xs font-bold">Aprovar e cadastrar</button><button type="button" data-review-action="rejected" data-review-id="${escapeHtml(item.id)}" class="bg-red-500/20 text-red-300 rounded-lg px-3 py-2 text-xs font-bold">Rejeitar</button></div>
+                    </article>`).join('');
+                container.querySelectorAll('[data-review-action]').forEach((button) => button.addEventListener('click', () => reviewShopeeItem(button.dataset.reviewId, button.dataset.reviewAction)));
+            } catch (error) {
+                container.innerHTML = `<p class="text-sm text-red-400">${escapeHtml(error.message)}</p>`;
+            }
+        }
+
+        async function reviewShopeeItem(id, reviewStatus) {
+            const officialUrl = document.querySelector(`[data-official-url="${CSS.escape(id)}"]`).value.trim();
+            const reviewNote = document.querySelector(`[data-review-note="${CSS.escape(id)}"]`).value.trim();
+            const response = await fetch(`${SITE_CONFIG.apiUrl}/admin/shopee/review/${encodeURIComponent(id)}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reviewStatus, officialUrl, reviewNote })
+            });
+            const result = await response.json();
+            if (!response.ok) return alert(result.error || 'Não foi possível revisar o item.');
+            await Promise.all([loadShopeeReview(), loadShopeeStatus(), loadDeals()]);
+        }
+
+        document.getElementById('shopee-config-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const appId = document.getElementById('shopee-app-id').value.trim();
+            const secretInput = document.getElementById('shopee-secret');
+            const response = await fetch(`${SITE_CONFIG.apiUrl}/admin/shopee/config`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ appId, secret: secretInput.value })
+            });
+            const result = await response.json();
+            secretInput.value = '';
+            if (!response.ok) return alert(result.error || 'Não foi possível configurar.');
+            document.getElementById('shopee-app-id').value = '';
+            loadShopeeStatus();
+        });
+
+        document.getElementById('clear-shopee-config').addEventListener('click', async () => {
+            await fetch(`${SITE_CONFIG.apiUrl}/admin/shopee/config`, { method: 'DELETE' });
+            loadShopeeStatus();
+        });
+
+        document.getElementById('shopee-sync-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const button = document.getElementById('shopee-sync-button');
+            button.disabled = true;
+            button.textContent = 'Sincronizando…';
+            try {
+                const response = await fetch(`${SITE_CONFIG.apiUrl}/admin/shopee/sync`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ keyword: document.getElementById('shopee-keyword').value.trim() })
+                });
+                const result = await response.json();
+                if (!response.ok) alert(result.message || result.error || 'Falha na sincronização.');
+                await Promise.all([loadShopeeStatus(), loadShopeeReview()]);
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Sincronizar para revisão';
+            }
+        });
+
+        document.getElementById('reload-shopee-review').addEventListener('click', loadShopeeReview);
 
         async function loadDeals() {
             try {

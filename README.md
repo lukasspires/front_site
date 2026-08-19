@@ -66,6 +66,46 @@ Você pode enviar o conteúdo de `dist/` para serviços como:
 - `dist/data/deals.json`: dados exportados das ofertas
 - O painel `admin.html` permanece apenas no ambiente local com Node.js ligado
 
+## Fontes de produtos e dados
+
+O projeto aceita somente dados obtidos por credenciais, feeds, APIs, painéis e relatórios autorizados. Nunca use scraping não autorizado nem grave segredos no HTML, JavaScript público, repositório ou `localStorage`.
+
+- **Shopee Affiliate Open API — preparada, condicionada a credenciais:** o adaptador assina o payload GraphQL oficial com SHA256 e normaliza itens para uma fila de revisão. Nenhuma chamada acontece durante o build e nenhum item é publicado automaticamente.
+- **Awin Product Feeds / Publisher API — condicionada ao programa:** use apenas anunciantes acessíveis à conta publisher, incluindo KaBuM somente quando aplicável e aprovado.
+- **Mercado Livre API — descoberta:** itens, categorias e preço público podem apoiar pesquisa; comissão e link rastreável devem vir do programa de afiliados.
+- **Amazon Creators API / PA-API — acesso futuro:** requer aceitação final no Amazon Associados, elegibilidade e credenciais.
+- **Magalu Influenciador — painel após aprovação:** catálogo/loja e links oficiais devem ser gerados no painel do programa.
+- **CSV/relatórios autorizados — alternativa inicial:** registre programa, período e data de extração e revise o arquivo antes da importação.
+
+O procedimento completo está em `public/artigos/como-escolhemos.html` e a matriz de maturidade em `public/curadoria.html`.
+
+## Automação Shopee
+
+### Credenciais em desenvolvimento
+
+Use variáveis de ambiente do processo:
+
+```powershell
+$env:SHOPEE_AFFILIATE_APP_ID = "valor-fornecido-pela-Shopee"
+$env:SHOPEE_AFFILIATE_SECRET = "segredo-fornecido-pela-Shopee"
+npm run sync:shopee -- "palavra-chave opcional"
+```
+
+Sem essas variáveis, o comando falha claramente e não chama a rede. O resultado autorizado é deduplicado em `data/shopee-review-queue.json` com título, categoria quando fornecida, preço observado, desconto quando fornecido, comissão somente quando retornada (marcada como não validada), URL oficial, imagem, data de coleta e origem. A fila não é publicada.
+
+### Configuração pelo painel local
+
+1. Inicie o servidor com `npm start` e abra `http://localhost:3000/admin.html`.
+2. Informe App ID e Secret na seção Shopee. O navegador envia os valores ao backend; o Secret nunca é devolvido e não usa `localStorage`.
+3. A configuração do formulário fica somente na memória do processo e é perdida ao reiniciar. Variáveis de ambiente são o fallback de desenvolvimento.
+4. Execute a sincronização manual, revise a fila e só então informe/reconfirme um link oficial Shopee para cadastrar o item.
+
+Os endpoints administrativos Shopee aceitam apenas conexões de loopback. Isso é adequado ao uso local atual, mas **não substitui autenticação**. Antes de produção, coloque o painel atrás de autenticação e TLS, use um secret manager da plataforma, restrinja CORS/origem, aplique controle de acesso e auditoria e mantenha a API Shopee no backend. Não persista o Secret em arquivo ou banco sem criptografia e gestão de chaves.
+
+### Job local agendável
+
+`npm run sync:shopee -- "termo"` pode ser chamado por um agendador local depois que as variáveis de ambiente forem fornecidas. Respeite limites e termos vigentes da Shopee, registre o último resultado e revise os itens manualmente. O projeto não contém credenciais, links afiliados ou chamadas executadas contra a API real.
+
 ## ✅ Resumo
 
 Durante o cadastro, você usa o servidor local normalmente. Depois, roda o build e publica somente a pasta `dist/`, sem precisar manter Node.js ou backend online.
